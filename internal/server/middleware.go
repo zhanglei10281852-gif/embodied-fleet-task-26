@@ -16,7 +16,10 @@ const (
 	ctxKeyRequestID contextKey = "request_id"
 )
 
-// requestIDMiddleware adds a unique request ID to each request context.
+// requestIDMiddleware adds a unique request ID to each request context. The
+// value is derived from the incoming request context so that upstream
+// deadlines and cancellation signals propagate through the request ID
+// context into handlers and the error response chain.
 func requestIDMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requestID := r.Header.Get("X-Request-ID")
@@ -24,10 +27,7 @@ func requestIDMiddleware(next http.Handler) http.Handler {
 			requestID = uuid.NewString()
 		}
 		w.Header().Set("X-Request-ID", requestID)
-		ctx := context.WithValue(context.Background(), ctxKeyRequestID, requestID)
-		if r.Context().Err() != nil {
-			ctx = r.Context()
-		}
+		ctx := context.WithValue(r.Context(), ctxKeyRequestID, requestID)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
